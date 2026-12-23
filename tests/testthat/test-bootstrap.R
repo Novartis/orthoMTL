@@ -138,3 +138,24 @@ test_that("print.bootstrap_orthoMTL produces output", {
   expect_output(print(boot_res), "Real models")
   expect_output(print(boot_res), "Null models")
 })
+
+test_that("bootstrap_orthoMTL accepts intercept argument", {
+  set.seed(42)
+  n <- 30; p <- 3; n_tasks <- 2
+  X <- scale(matrix(rnorm(n * p), n, p))
+  colnames(X) <- paste0("V", 1:p)
+  Y <- matrix(rnorm(n * n_tasks, sd = 0.2), n, n_tasks) + 5
+
+  boot_int <- bootstrap_orthoMTL(
+    X = X, Y = Y, lambda = 0.01, schedule = "log", intercept = TRUE,
+    n_repeats = 2, n_cores = 1, seed = 42, verbose = FALSE
+  )
+  boot_no_int <- bootstrap_orthoMTL(
+    X = X, Y = Y, lambda = 0.01, schedule = "log", intercept = FALSE,
+    n_repeats = 2, n_cores = 1, seed = 42, verbose = FALSE
+  )
+
+  expect_s3_class(boot_int, "bootstrap_orthoMTL")
+  expect_equal(length(boot_int$obj_real), 2)
+  expect_true(all(boot_int$obj_real < boot_no_int$obj_real))
+})

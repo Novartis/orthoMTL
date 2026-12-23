@@ -111,6 +111,9 @@ predict.orthoMTL <- function(object, newdata,
   # --- Prediction ---
   B <- object$B
   Mt <- newdata %*% B
+  if (!is.null(object$intercept)) {
+    Mt <- Mt + rep(object$intercept, each = nrow(Mt))
+  }
 
   # --- Survival monotonicity projection ---
   # TODO(v1.1): Monotonicity projection is applied here in predict() but
