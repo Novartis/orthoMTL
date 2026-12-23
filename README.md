@@ -75,15 +75,15 @@ library(orthoMTL)
 # --- Multi-task regression ---
 sim <- simulate_mtl(n = 200, p = 20, n_signals = 5,
                     mode = "regression", seed = 42)
-fit <- orthoMTL(sim$X, sim$Y, lambda = 1e-3)      # logistic = survival = FALSE
-pred <- predict(fit, newdata = sim$X)             # type = "link"
+fit <- orthoMTL(sim$X, sim$Y, lambda = 1e-3, alpha = 0.5)  # logistic = survival = FALSE
+pred <- predict(fit, newdata = sim$X)                       # type = "link"
 rmse_mtl(sim$Y, pred)
 r2_mtl(sim$Y, pred)
 
 # --- Multi-task classification (labels in {-1, +1}) ---
 sim <- simulate_mtl(n = 200, p = 20, n_signals = 5,
                     mode = "classification", seed = 42)
-fit <- orthoMTL(sim$X, sim$Y, lambda = 1e-3, logistic = TRUE)
+fit <- orthoMTL(sim$X, sim$Y, lambda = 1e-3, alpha = 0.5, logistic = TRUE)
 prob <- predict(fit, newdata = sim$X, type = "response")   # P(Y = +1)
 cls  <- predict(fit, newdata = sim$X, type = "class")      # {-1, +1}
 auc_mtl(sim$Y, predict(fit, newdata = sim$X))              # AUC on link scores
@@ -108,8 +108,8 @@ Y <- create_longitudinal_labels(sim$SurvTime, sim$Event, sim$thresholds)
 W <- create_indicator_matrix(Y)   # censoring mask
 K <- create_constraint_matrix(length(sim$thresholds))
 
-# Fit the model
-fit <- orthoMTL(sim$X, Y, lambda = 1e-3, K = K,
+# Fit the model (set intercept = TRUE if X is centred or standardised)
+fit <- orthoMTL(sim$X, Y, lambda = 1e-3, alpha = 0.5, K = K,
                 survival = TRUE, censored.mat = W)
 summary(fit)
 

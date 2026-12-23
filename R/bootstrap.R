@@ -30,6 +30,8 @@
 #'   \code{FALSE}.
 #' @param censored.mat A numeric indicator matrix of dimensions
 #'   \code{n x numTasks}. Required when \code{survival = TRUE}.
+#' @param intercept Logical; fit an unpenalised per-task intercept in each
+#'   \code{\link{orthoMTL}} fit? Default: \code{FALSE}.
 #' @param n_repeats Number of bootstrap/permutation repeats. Default:
 #'   \code{100}.
 #' @param n_cores Number of cores for parallel execution. Default:
@@ -119,6 +121,7 @@ bootstrap_orthoMTL <- function(X, Y,
                                schedule = c("sqrt", "log", "const", "linear"),
                                survival = FALSE,
                                censored.mat = NULL,
+                               intercept = FALSE,
                                n_repeats = 100,
                                n_cores = 2,
                                seed = NULL,
@@ -204,6 +207,7 @@ bootstrap_orthoMTL <- function(X, Y,
       schedule     = schedule,
       survival     = survival,
       censored.mat = if (survival) censored.mat[idx, , drop = FALSE] else NULL,
+      intercept    = intercept,
       seed         = if (!is.null(seed)) seed + i else NULL,
       verbose      = 0
     )
@@ -247,6 +251,7 @@ bootstrap_orthoMTL <- function(X, Y,
       schedule     = schedule,
       survival     = survival,
       censored.mat = if (survival) censored.mat[idx, , drop = FALSE] else NULL,
+      intercept    = intercept,
       seed         = if (!is.null(seed)) seed + i else NULL,
       verbose      = 0
     )

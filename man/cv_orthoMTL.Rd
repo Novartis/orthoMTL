@@ -10,7 +10,7 @@ cv_orthoMTL(
   W.train = NULL,
   K = NULL,
   lambdas = c(0.001, 0.01),
-  alphas = 0,
+  alphas = c(0, 0.5, 0.9),
   stepsizes = c(0.1, 0.5),
   diag_vals = c(0.5, 1),
   survival = TRUE,
@@ -18,6 +18,10 @@ cv_orthoMTL(
   metric = NULL,
   disjoint = FALSE,
   schedule = c("sqrt", "log", "const", "linear"),
+  intercept = FALSE,
+  tol = 1e-05,
+  stop_no_improve = 100,
+  max_iter = 1e+06,
   folds = NULL,
   n_cores = 2,
   seed = NULL,
@@ -42,8 +46,8 @@ values in \code{diag_vals} during the search.}
 \item{lambdas}{A numeric vector of regularisation parameters to search.}
 
 \item{alphas}{A numeric vector of elastic-net mixing parameters in
-\eqn{[0, 1]} to search. Default: \code{0} (pure orthogonality
-penalty, no sparsity).}
+\eqn{[0, 1]} to search. Default: \code{c(0, 0.5, 0.9)} (evaluates pure
+orthogonality alongside sparse elastic-net mixtures).}
 
 \item{stepsizes}{A numeric vector of gradient descent step sizes
 to search.}
@@ -72,9 +76,23 @@ the grid, or \code{NULL} (default) to choose automatically by mode:
 \code{"log"}, \code{"const"}, \code{"linear"}. \code{"log"} or
 \code{"const"} typically reach the same optimum in far fewer iterations
 than the default \code{"sqrt"}, which can noticeably speed up the grid
-search; see the \code{schedule} argument of \code{\link{orthoMTL}} for the
-trade-offs. Applied uniformly to all configurations (it is not part of the
-tuning grid).}
+search (especially with \code{disjoint = TRUE}); see the \code{schedule}
+argument of \code{\link{orthoMTL}} for the trade-offs. Applied uniformly
+to all configurations (it is not part of the tuning grid).}
+
+\item{intercept}{Logical; fit an unpenalised per-task intercept in each
+\code{\link{orthoMTL}} fit? Passed through to \code{\link{orthoMTL}}.
+Default: \code{FALSE}.}
+
+\item{tol}{Convergence tolerance passed to \code{\link{orthoMTL}}.
+Default: \code{1e-5}.}
+
+\item{stop_no_improve}{Patience (iterations without improvement) passed to
+\code{\link{orthoMTL}}. Default: \code{100}.}
+
+\item{max_iter}{Maximum iterations per fit passed to \code{\link{orthoMTL}}.
+Default: \code{1e+06}. Reducing \code{max_iter} or switching to
+\code{schedule = "log"} is useful when \code{disjoint = TRUE}.}
 
 \item{folds}{An integer vector of length \code{n} assigning each
 training observation to a fold. If \code{NULL}, a 5-fold

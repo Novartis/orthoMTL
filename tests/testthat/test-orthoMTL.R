@@ -192,3 +192,111 @@ test_that("orthoMTL W_0 parameter works", {
 
   expect_s3_class(fit, "orthoMTL")
 })
+
+test_that("logistic survival mode masks censored and NA entries in gradient (issue #18)", {
+  set.seed(1)
+  n <- 80; p <- 6; n_tasks <- 3
+  X <- matrix(rnorm(n * p), n, p)
+  Y <- matrix(sample(c(-1, 1), n * n_tasks, TRUE), n, n_tasks)
+  M <- matrix(1, n, n_tasks)
+  M[1:25, ] <- 0
+
+  Y_flipped <- Y
+  Y_flipped[1:25, ] <- -Y_flipped[1:25, ]
+
+  Y_na <- Y
+  Y_na[1:25, ] <- NA
+
+  # Non-disjoint branch
+  fit_orig    <- orthoMTL(X, Y,         lambda = 1e-2, logistic = TRUE, survival = TRUE, censored.mat = M)
+  fit_flipped <- orthoMTL(X, Y_flipped, lambda = 1e-2, logistic = TRUE, survival = TRUE, censored.mat = M)
+  fit_na      <- orthoMTL(X, Y_na,      lambda = 1e-2, logistic = TRUE, survival = TRUE, censored.mat = M)
+
+  expect_equal(fit_orig$B, fit_flipped$B, tolerance = 0)
+  expect_equal(fit_orig$B, fit_na$B, tolerance = 0)
+  expect_false(anyNA(fit_na$B))
+  expect_true(is.finite(fit_na$obj))
+
+  # Disjoint branch (same seed -> identical random init)
+  fit_d_orig    <- orthoMTL(X, Y,         lambda = 1e-2, logistic = TRUE, survival = TRUE,
+                            censored.mat = M, disjoint = TRUE, seed = 7, schedule = "log",
+                            max_iter = 5000)
+  fit_d_flipped <- orthoMTL(X, Y_flipped, lambda = 1e-2, logistic = TRUE, survival = TRUE,
+                            censored.mat = M, disjoint = TRUE, seed = 7, schedule = "log",
+                            max_iter = 5000)
+  fit_d_na      <- orthoMTL(X, Y_na,      lambda = 1e-2, logistic = TRUE, survival = TRUE,
+                            censored.mat = M, disjoint = TRUE, seed = 7, schedule = "log",
+                            max_iter = 5000)
+
+  expect_equal(fit_d_orig$B, fit_d_flipped$B, tolerance = 0)
+  expect_equal(fit_d_orig$B, fit_d_na$B, tolerance = 0)
+  expect_false(anyNA(fit_d_na$B))
+
+  # NA entries inside censored.mat are treated as masked (same as 0)
+  M_na <- M
+  M_na[1:25, ] <- NA
+  fit_mna         <- orthoMTL(X, Y,         lambda = 1e-2, logistic = TRUE, survival = TRUE, censored.mat = M_na)
+  fit_mna_flipped <- orthoMTL(X, Y_flipped, lambda = 1e-2, logistic = TRUE, survival = TRUE, censored.mat = M_na)
+  expect_equal(fit_mna$B, fit_orig$B, tolerance = 0)
+  expect_equal(fit_mna$B, fit_mna_flipped$B, tolerance = 0)
+
+  # Vector or mismatched-dimension censored.mat must error
+  expect_error(
+    orthoMTL(X, Y, lambda = 1e-2, logistic = TRUE, survival = TRUE, censored.mat = c(1, 0)),
+    "dimensions must match Y"
+  )
+  expect_error(
+    orthoMTL(X, Y, lambda = 1e-2, logistic = TRUE, survival = TRUE, censored.mat = matrix(1, n, 2)),
+    "dimensions must match Y"
+  )
+})
+
+test_that("orthoMTL intercept = TRUE fits unpenalised per-task intercepts (issue #18)", {
+  set.seed(12)
+  n <- 120; p <- 5; n_tasks <- 3
+  X <- scale(matrix(rnorm(n * p), n, p))
+  colnames(X) <- paste0("V", seq_len(p))
+  W_true <- matrix(c(1, -1, 0, 0, 0,
+                     0, 1, -1, 0, 0,
+                     0, 0, 1, -1, 0), p, n_tasks)
+  offsets <- c(2.0, -1.5, 0.8)
+  Y <- sweep(X %*% W_true, 2, offsets, "+") + matrix(rnorm(n * n_tasks, sd = 0.05), n, n_tasks)
+  colnames(Y) <- c("T1", "T2", "T3")
+
+  fit_no_int <- orthoMTL(X, Y, lambda = 1e-3, schedule = "log")
+  expect_null(fit_no_int$intercept)
+  expect_false(fit_no_int$hyperparameters$intercept)
+
+  fit_int <- orthoMTL(X, Y, lambda = 1e-3, schedule = "log", intercept = TRUE)
+  expect_true(fit_int$hyperparameters$intercept)
+  expect_equal(length(fit_int$intercept), n_tasks)
+  expect_equal(names(fit_int$intercept), colnames(Y))
+  expect_equal(unname(fit_int$intercept), offsets, tolerance = 0.05)
+
+  preds <- predict(fit_int, newdata = X)
+  expect_lt(rmse_mtl(Y, preds), rmse_mtl(Y, predict(fit_no_int, newdata = X)))
+
+  # Logistic + survival mode with intercept
+  Y_bin <- ifelse(matrix(runif(n * n_tasks), n, n_tasks) < 0.85, 1, -1)
+  M <- matrix(1, n, n_tasks); M[1:10, 1] <- 0
+  fit_log <- orthoMTL(X, Y_bin, lambda = 1e-2, logistic = TRUE, survival = TRUE,
+                      censored.mat = M, intercept = TRUE, schedule = "log")
+  expect_true(all(fit_log$intercept > 0))
+  expect_true(all(is.finite(predict(fit_log, newdata = X, type = "response"))))
+
+  # Disjoint mode with intercept in both regression and logistic survival modes
+  fit_reg_dj <- orthoMTL(X, Y, lambda = 1e-3, disjoint = TRUE, seed = 12,
+                         schedule = "log", intercept = TRUE)
+  expect_equal(length(fit_reg_dj$intercept), n_tasks)
+  expect_true(all(is.finite(fit_reg_dj$intercept)))
+  expect_lt(rmse_mtl(Y, predict(fit_reg_dj, newdata = X)),
+            rmse_mtl(Y, predict(fit_no_int, newdata = X)))
+
+  fit_log_dj <- orthoMTL(X, Y_bin, lambda = 1e-2, logistic = TRUE, survival = TRUE,
+                         censored.mat = M, disjoint = TRUE, seed = 12,
+                         schedule = "log", intercept = TRUE)
+  expect_true(all(fit_log_dj$intercept > 0))
+  expect_true(all(is.finite(predict(fit_log_dj, newdata = X, type = "response"))))
+
+  expect_error(orthoMTL(X, Y, intercept = NA), "TRUE or FALSE")
+})
