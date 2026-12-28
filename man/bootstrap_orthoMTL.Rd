@@ -15,6 +15,7 @@ bootstrap_orthoMTL(
   schedule = c("sqrt", "log", "const", "linear"),
   survival = FALSE,
   censored.mat = NULL,
+  intercept = FALSE,
   n_repeats = 100,
   n_cores = 2,
   seed = NULL,
@@ -55,6 +56,9 @@ can substantially cut total runtime; see the \code{schedule} argument of
 
 \item{censored.mat}{A numeric indicator matrix of dimensions
 \code{n x numTasks}. Required when \code{survival = TRUE}.}
+
+\item{intercept}{Logical; fit an unpenalised per-task intercept in each
+\code{\link{orthoMTL}} fit? Default: \code{FALSE}.}
 
 \item{n_repeats}{Number of bootstrap/permutation repeats. Default:
 \code{100}.}

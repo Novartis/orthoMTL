@@ -60,9 +60,10 @@ test_that("cv_orthoMTL searches multiple configurations", {
     survival = FALSE, folds = folds, n_cores = 1, verbose = FALSE
   )
 
-  # 2 lambdas x 2 stepsizes x 2 diag_vals x 1 alpha = 8
-  expect_equal(cv_res$n_configs, 8)
-  expect_equal(nrow(cv_res$results), 8)
+  # 2 lambdas x 3 default alphas x 2 stepsizes x 2 diag_vals = 24
+  expect_equal(cv_res$n_configs, 24)
+  expect_equal(nrow(cv_res$results), 24)
+  expect_equal(sort(unique(cv_res$results$alpha)), c(0, 0.5, 0.9))
 
   # Non-survival default metric is RMSE (lower is better), so results are
   # sorted best-first == ascending, and the best score is the minimum.
@@ -108,4 +109,49 @@ test_that("print.cv_orthoMTL produces output", {
 
   expect_output(print(cv_res), "Cross-validation")
   expect_output(print(cv_res), "Best configuration")
+})
+
+test_that("cv_orthoMTL forwards max_iter, tol, stop_no_improve, and intercept (issue #18)", {
+  set.seed(42)
+  n <- 40; p <- 4; n_tasks <- 2
+  X <- scale(matrix(rnorm(n * p), n, p))
+  Y <- sweep(X %*% matrix(c(1, 0, 0, 0, 0, 1, 0, 0), p, n_tasks), 2, c(3, -2), "+")
+  folds <- rep(1:2, length.out = n)
+
+  cv_int <- cv_orthoMTL(
+    X.train = X, Y.train = Y,
+    lambdas = 1e-3, alphas = 0.5, stepsizes = 0.1, diag_vals = 1,
+    survival = FALSE, schedule = "log", intercept = TRUE,
+    tol = 1e-5, stop_no_improve = 50, max_iter = 5000,
+    folds = folds, n_cores = 1, verbose = FALSE
+  )
+  cv_no_int <- cv_orthoMTL(
+    X.train = X, Y.train = Y,
+    lambdas = 1e-3, alphas = 0.5, stepsizes = 0.1, diag_vals = 1,
+    survival = FALSE, schedule = "log", intercept = FALSE,
+    tol = 1e-5, stop_no_improve = 50, max_iter = 5000,
+    folds = folds, n_cores = 1, verbose = FALSE
+  )
+
+  expect_lt(cv_int$best$cv_score, cv_no_int$best$cv_score)
+
+  # max_iter = 1 stops after a single step, yielding worse RMSE than max_iter = 5000
+  cv_max1 <- suppressWarnings(cv_orthoMTL(
+    X.train = X, Y.train = Y,
+    lambdas = 1e-3, alphas = 0.5, stepsizes = 0.1, diag_vals = 1,
+    survival = FALSE, schedule = "log", intercept = TRUE,
+    tol = 1e-5, stop_no_improve = 50, max_iter = 1,
+    folds = folds, n_cores = 1, verbose = FALSE
+  ))
+  expect_lt(cv_int$best$cv_score, cv_max1$best$cv_score)
+
+  # tol = 10, stop_no_improve = 1 triggers immediate early stopping, yielding worse RMSE
+  cv_early <- cv_orthoMTL(
+    X.train = X, Y.train = Y,
+    lambdas = 1e-3, alphas = 0.5, stepsizes = 0.1, diag_vals = 1,
+    survival = FALSE, schedule = "log", intercept = TRUE,
+    tol = 10, stop_no_improve = 1, max_iter = 5000,
+    folds = folds, n_cores = 1, verbose = FALSE
+  )
+  expect_lt(cv_int$best$cv_score, cv_early$best$cv_score)
 })

@@ -21,6 +21,7 @@ orthoMTL(
   schedule = c("sqrt", "log", "const", "linear"),
   survival = FALSE,
   censored.mat = NULL,
+  intercept = FALSE,
   verbose = 0
 )
 }
@@ -89,11 +90,20 @@ coefficients, so it should not be altered when reproducing published runs.}
 
 \item{censored.mat}{a matrix indicating whether observations are censored, used only if survival=TRUE}
 
+\item{intercept}{logical; if \code{TRUE}, fits an unpenalised per-task
+intercept vector. Default is \code{FALSE} (model \eqn{X W} with no
+intercept, preserving historical behaviour). Set \code{intercept = TRUE}
+when features are centred or standardised in survival or logistic modes
+so the baseline survival/class probability can be represented.}
+
 \item{verbose}{the level of verbosity, default is 0 (no messages)}
 }
 \value{
 a list containing the following elements:
 \item{B}{a matrix of regression coefficients with dimensions p x numTasks}
+\item{intercept}{a numeric vector of length numTasks containing the
+unpenalised per-task intercepts when \code{intercept = TRUE}, or
+\code{NULL} when \code{intercept = FALSE}}
 \item{obj}{the final objective function when algorithms stops}
 \item{imax}{the number of iterations}
 }

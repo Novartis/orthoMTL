@@ -17,8 +17,8 @@
 #'   values in \code{diag_vals} during the search.
 #' @param lambdas A numeric vector of regularisation parameters to search.
 #' @param alphas A numeric vector of elastic-net mixing parameters in
-#'   \eqn{[0, 1]} to search. Default: \code{0} (pure orthogonality
-#'   penalty, no sparsity).
+#'   \eqn{[0, 1]} to search. Default: \code{c(0, 0.5, 0.9)} (evaluates pure
+#'   orthogonality alongside sparse elastic-net mixtures).
 #' @param stepsizes A numeric vector of gradient descent step sizes
 #'   to search.
 #' @param diag_vals A numeric vector of diagonal values for the
@@ -40,9 +40,19 @@
 #'   \code{"log"}, \code{"const"}, \code{"linear"}. \code{"log"} or
 #'   \code{"const"} typically reach the same optimum in far fewer iterations
 #'   than the default \code{"sqrt"}, which can noticeably speed up the grid
-#'   search; see the \code{schedule} argument of \code{\link{orthoMTL}} for the
-#'   trade-offs. Applied uniformly to all configurations (it is not part of the
-#'   tuning grid).
+#'   search (especially with \code{disjoint = TRUE}); see the \code{schedule}
+#'   argument of \code{\link{orthoMTL}} for the trade-offs. Applied uniformly
+#'   to all configurations (it is not part of the tuning grid).
+#' @param intercept Logical; fit an unpenalised per-task intercept in each
+#'   \code{\link{orthoMTL}} fit? Passed through to \code{\link{orthoMTL}}.
+#'   Default: \code{FALSE}.
+#' @param tol Convergence tolerance passed to \code{\link{orthoMTL}}.
+#'   Default: \code{1e-5}.
+#' @param stop_no_improve Patience (iterations without improvement) passed to
+#'   \code{\link{orthoMTL}}. Default: \code{100}.
+#' @param max_iter Maximum iterations per fit passed to \code{\link{orthoMTL}}.
+#'   Default: \code{1e+06}. Reducing \code{max_iter} or switching to
+#'   \code{schedule = "log"} is useful when \code{disjoint = TRUE}.
 #' @param folds An integer vector of length \code{n} assigning each
 #'   training observation to a fold. If \code{NULL}, a 5-fold
 #'   assignment is generated with a warning.
@@ -120,7 +130,7 @@
 cv_orthoMTL <- function(X.train, Y.train, W.train = NULL,
                         K = NULL,
                         lambdas = c(1e-3, 1e-2),
-                        alphas = 0,
+                        alphas = c(0, 0.5, 0.9),
                         stepsizes = c(0.1, 0.5),
                         diag_vals = c(0.5, 1),
                         survival = TRUE,
@@ -128,6 +138,10 @@ cv_orthoMTL <- function(X.train, Y.train, W.train = NULL,
                         metric = NULL,
                         disjoint = FALSE,
                         schedule = c("sqrt", "log", "const", "linear"),
+                        intercept = FALSE,
+                        tol = 1e-5,
+                        stop_no_improve = 100,
+                        max_iter = 1e+06,
                         folds = NULL,
                         n_cores = 2,
                         seed = NULL,
@@ -259,19 +273,23 @@ cv_orthoMTL <- function(X.train, Y.train, W.train = NULL,
 
       # Fit model on training folds
       fit <- orthoMTL(
-        X            = X.train[idx_train, , drop = FALSE],
-        Y            = Y.train[idx_train, , drop = FALSE],
-        lambda       = cfg$lambda,
-        alpha        = cfg$alpha,
-        step_size    = cfg$stepsize,
-        K            = K_local,
-        disjoint     = disjoint,
-        survival     = survival,
-        logistic     = logistic,
-        schedule     = schedule,
-        censored.mat = if (survival) W.train[idx_train, , drop = FALSE] else NULL,
-        seed         = seed,
-        verbose      = 0
+        X               = X.train[idx_train, , drop = FALSE],
+        Y               = Y.train[idx_train, , drop = FALSE],
+        lambda          = cfg$lambda,
+        alpha           = cfg$alpha,
+        step_size       = cfg$stepsize,
+        K               = K_local,
+        disjoint        = disjoint,
+        survival        = survival,
+        logistic        = logistic,
+        schedule        = schedule,
+        intercept       = intercept,
+        tol             = tol,
+        stop_no_improve = stop_no_improve,
+        max_iter        = max_iter,
+        censored.mat    = if (survival) W.train[idx_train, , drop = FALSE] else NULL,
+        seed            = seed,
+        verbose         = 0
       )
 
       # Predict on validation fold
@@ -279,6 +297,9 @@ cv_orthoMTL <- function(X.train, Y.train, W.train = NULL,
       Y_val <- Y.train[idx_val, , drop = FALSE]
 
       pred_val <- X_val %*% fit$B
+      if (!is.null(fit$intercept)) {
+        pred_val <- pred_val + rep(fit$intercept, each = nrow(pred_val))
+      }
 
       # Apply monotonicity projection for survival
       if (survival) {
