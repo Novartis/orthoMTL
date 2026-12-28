@@ -102,8 +102,8 @@ so the baseline survival/class probability can be represented.}
 a list containing the following elements:
 \item{B}{a matrix of regression coefficients with dimensions p x numTasks}
 \item{intercept}{a numeric vector of length numTasks containing the
-unpenalised per-task intercepts when \code{intercept = TRUE}, or
-\code{NULL} when \code{intercept = FALSE}}
+  unpenalised per-task intercepts when \code{intercept = TRUE}, or
+  \code{NULL} when \code{intercept = FALSE}}
 \item{obj}{the final objective function when algorithms stops}
 \item{imax}{the number of iterations}
 }

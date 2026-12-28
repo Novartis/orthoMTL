@@ -1,3 +1,44 @@
+# orthoMTL (development version)
+
+## Bug fixes
+
+* `orthoMTL(logistic = TRUE, survival = TRUE)` ignored the censoring mask in
+  the gradient (#18, fixed in #19 by @M-Colley). The mask was applied to the
+  loss but not to the logistic gradient, so masked (censored) entries still
+  drove the fit: flipping only the masked labels changed the coefficients by
+  up to 0.44 in the #18 reproduction. Masked entries now contribute nothing to
+  the gradient, in both the disjoint and the non-disjoint solver. This changes
+  numerical results for logistic survival fits only; logistic survival
+  results produced with 0.1.1 or earlier should be recomputed. Regression,
+  classification and squared-loss survival fits are unchanged (bit-identical
+  to 0.1.1, and still identical to orthopen 1.1.0 on the shared cases).
+* With `survival = TRUE`, `NA` entries in `Y` (as produced by
+  `create_longitudinal_labels()`) or in `censored.mat` are now treated as
+  masked. Previously they made the logistic fit stop with
+  `missing value where TRUE/FALSE needed`.
+* `orthoMTL(survival = TRUE)` now stops early with an error when
+  `censored.mat` does not have the same dimensions as `Y`.
+
+## New features
+
+* `orthoMTL()`, `cv_orthoMTL()` and `bootstrap_orthoMTL()` gain
+  `intercept = FALSE`. With `intercept = TRUE`, an unpenalised per-task
+  intercept is fitted and returned as `fit$intercept`, and `predict()` adds it.
+  Use it when `X` is centred or standardised in survival or logistic mode, so
+  the model can represent the baseline probability. The default `FALSE` keeps
+  the previous model exactly, and older fitted objects still predict as before.
+* `cv_orthoMTL()` exposes `tol`, `stop_no_improve` and `max_iter`, passed to
+  `orthoMTL()`. Lowering `max_iter`, or using `schedule = "log"`, bounds the
+  cost of `disjoint = TRUE` grid searches.
+
+## Behaviour changes
+
+* `cv_orthoMTL()` now searches `alphas = c(0, 0.5, 0.9)` by default instead of
+  `alphas = 0`, so the default grid includes sparse elastic-net fits. Calls
+  that rely on the default grid can select a different model than in 0.1.1;
+  pass `alphas = 0` to reproduce the old search.
+* The README quick-start examples now use `alpha = 0.5`.
+
 # orthoMTL 0.1.1 (2026-10-19)
 
 ## Package metadata
